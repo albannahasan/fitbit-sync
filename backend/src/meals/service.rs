@@ -1,3 +1,4 @@
+use chrono::{DateTime, FixedOffset};
 use serde::Serialize;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -13,9 +14,33 @@ pub struct LoggedMeal {
     pub message: String,
 }
 
-pub async fn get_meals(pool: &PgPool, query: MealsQuery) -> Result<MealsPage, sqlx::Error> {
+#[derive(Debug)]
+pub enum ListMealsError {
+    InvalidCursor,
+    Database(sqlx::Error),
+}
+
+impl From<sqlx::Error> for ListMealsError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+fn parse_cursor(cursor: &str) -> Result<(DateTime<FixedOffset>, Uuid), ListMealsError> {
+    let (timestamp, meal_id) = cursor
+        .split_once('|')
+        .ok_or(ListMealsError::InvalidCursor)?;
+    let eaten_at =
+        DateTime::parse_from_rfc3339(timestamp).map_err(|_| ListMealsError::InvalidCursor)?;
+    let meal_id = Uuid::parse_str(meal_id).map_err(|_| ListMealsError::InvalidCursor)?;
+
+    Ok((eaten_at, meal_id))
+}
+
+pub async fn get_meals(pool: &PgPool, query: MealsQuery) -> Result<MealsPage, ListMealsError> {
     let MealsQuery { cursor, limit } = query;
-    let limit = limit.unwrap_or(20);
+    let limit = limit.unwrap_or(20).clamp(1, 100);
+    let fetch_limit = limit + 1;
     let mut transaction = pool.begin().await?;
 
     let user_id = sqlx::query_scalar::<_, Uuid>(
@@ -32,10 +57,8 @@ pub async fn get_meals(pool: &PgPool, query: MealsQuery) -> Result<MealsPage, sq
     // Decode the cursor, if provided.
     // Query this user's meals.
 
-    let meals: Vec<Meal> = if let Some(cursor) = cursor {
-        let mut parts = cursor.split('|');
-        let eaten_at = parts.next();
-        let meal_id = parts.next();
+    let mut meals: Vec<Meal> = if let Some(cursor) = cursor {
+        let (eaten_at, meal_id) = parse_cursor(&cursor)?;
 
         sqlx::query_as::<_, Meal>(
             "SELECT
@@ -54,7 +77,7 @@ pub async fn get_meals(pool: &PgPool, query: MealsQuery) -> Result<MealsPage, sq
         .bind(user_id)
         .bind(eaten_at)
         .bind(meal_id)
-        .bind(limit)
+        .bind(fetch_limit)
         .fetch_all(&mut *transaction)
         .await?
     } else {
@@ -72,15 +95,23 @@ pub async fn get_meals(pool: &PgPool, query: MealsQuery) -> Result<MealsPage, sq
             ",
         )
         .bind(user_id)
-        .bind(limit)
+        .bind(fetch_limit)
         .fetch_all(&mut *transaction)
         .await?
     };
 
-    Ok(MealsPage {
-        meals,
-        next_cursor: None,
-    })
+    let next_cursor = if meals.len() > limit as usize {
+        meals.pop();
+        meals
+            .last()
+            .map(|meal| format!("{}|{}", meal.eaten_at.to_rfc3339(), meal.id))
+    } else {
+        None
+    };
+
+    transaction.commit().await?;
+
+    Ok(MealsPage { meals, next_cursor })
 }
 
 pub async fn save_meal(pool: &PgPool, input: CreateMealInput) -> Result<LoggedMeal, sqlx::Error> {
