@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H3 shopping map demo</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; padding: 24px; background: Canvas; color: CanvasText; }
+  main { max-width: 900px; margin: auto; }
+  svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+  .muted { color: GrayText; }
+</style>
+<main>
+  <h1>Nearby-store H3 grid</h1>
+  <p class="muted">Illustration — hexagons are not live map boundaries.</p>
+  <svg viewBox="0 0 720 390" role="img" aria-labelledby="title desc">
+    <title id="title">A local area divided into H3 hexagons</title>
+    <desc id="desc">A user location lies in the highlighted central hexagon. Nearby clothing stores appear in that cell and its neighboring cells.</desc>
+    <defs>
+      <pattern id="streets" width="120" height="90" patternUnits="userSpaceOnUse">
+        <path d="M-10 70 L130 10 M20 -10 L100 100 M0 35 H120" fill="none" stroke="GrayText" stroke-width="3" opacity=".35"/>
+      </pattern>
+    </defs>
+    <rect width="720" height="390" fill="Canvas"/>
+    <rect width="720" height="390" fill="url(#streets)"/>
+    <g fill="Canvas" fill-opacity=".55" stroke="GrayText" stroke-width="1.5">
+      <path d="M180 48l52 30v60l-52 30-52-30V78z"/><path d="M284 48l52 30v60l-52 30-52-30V78z"/><path d="M388 48l52 30v60l-52 30-52-30V78z"/>
+      <path d="M232 138l52 30v60l-52 30-52-30v-60z"/><path d="M440 138l52 30v60l-52 30-52-30v-60z"/>
+      <path d="M180 228l52 30v60l-52 30-52-30v-60z"/><path d="M284 228l52 30v60l-52 30-52-30v-60z"/><path d="M388 228l52 30v60l-52 30-52-30v-60z"/>
+    </g>
+    <path d="M336 138l52 30v60l-52 30-52-30v-60z" fill="#3b82f6" fill-opacity=".28" stroke="#3b82f6" stroke-width="3"/>
+    <g fill="CanvasText"><circle cx="388" cy="198" r="8" fill="#3b82f6"/><path d="M388 181l-14-18h28z" fill="#3b82f6"/><circle cx="206" cy="108" r="7"/><circle cx="462" cy="198" r="7"/><circle cx="310" cy="288" r="7"/></g>
+    <g fill="CanvasText" font-size="15" font-family="system-ui, sans-serif"><text x="402" y="188">You</text><text x="150" y="95">Jacket shop</text><text x="475" y="186">Department store</text><text x="323" y="278">Outdoor shop</text></g>
+    <g fill="GrayText" font-size="14" font-family="system-ui, sans-serif"><text x="548" y="352">Search center cell</text><text x="548" y="372">+ adjacent cells</text></g>
+    <path d="M535 360 L438 235" fill="none" stroke="GrayText" stroke-width="1.5"/>
+  </svg>
+</main>
+</html>
