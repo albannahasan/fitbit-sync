@@ -1,62 +1,38 @@
-# Meal Logger MCP Backend
+# Fitbit Plus meal logger
 
-A Rust backend for logging user-confirmed meal nutrition through a future remote Model Context Protocol (MCP) tool.
+The local `log_meal` MCP tool sends structured meal data to a Rust API that stores it in PostgreSQL. The API can also list saved meals. Authentication and Google Health sync are planned. Use the current development setup on a trusted local machine.
 
-The backend accepts structured nutrition data only. It does not receive or store meal photographs.
+## Project layout
 
-## Current status
+- [backend/](backend/) contains the Rust/Axum meal API, health checks, and Prometheus metrics.
+- [mcp-server/](mcp-server/) contains the current Node MCP bridge. The intended architecture moves `/mcp` into the Rust service.
+- [migrations/](migrations/) contains the PostgreSQL schema migrations.
+- [Meal logger MVP](docs/plans/meal-logger-mvp.md) and [original backend design](docs/plans/backend-design.md) document the project milestones.
+- [Shopping experiments](experiments/shopping/) contains the deferred wishlist roadmap and standalone H3 map demos.
 
-The repository is in its bootstrap stage. The Cargo workspace and backend crate exist, but PostgreSQL persistence, HTTP endpoints, MCP tooling, and authentication have not yet been implemented.
+## Run locally
 
-## Prerequisites
-
-- [Rust](https://www.rust-lang.org/tools/install) (current stable toolchain)
-- Cargo (installed with Rust)
-
-PostgreSQL and Docker Compose will be documented here once the local database setup is added.
-
-## Run the backend
-
-From the repository root:
+From the repository root, create a local `.env` from `.env.example` on first setup. With Docker Compose, the SQLx CLI, Rust, and Node installed, run:
 
 ```sh
+docker compose up -d postgres
+sqlx migrate run
 cargo run -p fitbit-mcp-backend
 ```
 
-The current scaffold prints a placeholder message.
+Once PostgreSQL is ready, migrations should complete before starting the API. In a second terminal at the repository root, start the bridge:
 
-## Development checks
+```sh
+npm --prefix mcp-server ci
+npm --prefix mcp-server start
+```
 
-Run these commands from the repository root:
+The MCP endpoint is `http://localhost:8787/mcp`. The Rust API listens on port `3000` and exposes `GET /health/live`, `GET /health/ready`, `POST /meals`, `GET /meals`, and `GET /metrics`.
+
+## Rust checks
 
 ```sh
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
-
-## Intended API
-
-The planned service will provide:
-
-- `POST /mcp` — streamable HTTP MCP endpoint with a `log_meal` tool
-- `GET /v1/meals` — list the authenticated user's meals
-- `GET /v1/meals/{meal_id}` — retrieve one authenticated user's meal
-- `GET /health/live` — process liveness
-- `GET /health/ready` — dependency readiness
-
-`log_meal` will require explicit user confirmation before a meal is persisted. Requests will use a per-user idempotency key so retries do not create duplicate meals.
-
-## Scope
-
-This MVP ends at PostgreSQL. Android, Health Connect, image storage, cloud deployment, and Fitbit integration are intentionally deferred.
-
-## Future deployment: Shuttle
-
-When this backend is ready to be deployed, [Shuttle](https://www.shuttle.dev/) is the recommended Rust-native option. It supports Axum applications and can provision a PostgreSQL database as part of its deployment workflow.
-
-Deployment is deliberately deferred until authentication, authorization, and the local MCP flow have been implemented and tested. Do not deploy or create a Shuttle project yet.
-
-## Project plan
-
-See [meal-health-codex-plan-rust.md](meal-health-codex-plan-rust.md) for the architecture, security constraints, milestones, and acceptance criteria.
