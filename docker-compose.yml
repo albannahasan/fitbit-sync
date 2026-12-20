@@ -1,4 +1,15 @@
 services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      DATABASE_URL: postgres://meal_logger:change-me-for-local-development@postgres:5432/meal_logger
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+
   postgres:
     image: postgres:17-alpine
     container_name: meal-logger-postgres
